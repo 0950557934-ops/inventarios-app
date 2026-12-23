@@ -4,6 +4,7 @@ import '../../core/theme/spacing.dart';
 import '../atoms/app_text_field.dart';
 import '../moleculas/empty_state.dart';
 import '../moleculas/product_card.dart';
+import '../moleculas/stat_card.dart';
 import 'product_form_page.dart';
 
 class InventoryPage extends StatefulWidget {
@@ -32,6 +33,13 @@ class _InventoryPageState extends State<InventoryPage> {
     _searchController.dispose();
     super.dispose();
   }
+
+  // Totales calculados en tiempo real
+  int get _totalProducts => _products.length;
+  int get _totalUnits => _products.fold(0, (sum, p) => sum + p.stock);
+  int get _lowStockCount =>
+      _products.where((p) => p.stock > 0 && p.stock <= p.minStock).length;
+  int get _outOfStockCount => _products.where((p) => p.stock <= 0).length;
 
   List<Product> get _filteredProducts {
     if (_query.isEmpty) return _products;
@@ -115,6 +123,58 @@ class _InventoryPageState extends State<InventoryPage> {
     );
   }
 
+  Widget _buildSummarySection(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: StatCard(
+                label: 'Productos',
+                value: '$_totalProducts',
+                icon: Icons.inventory_2_outlined,
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(width: Spacing.sm),
+            Expanded(
+              child: StatCard(
+                label: 'Unidades',
+                value: '$_totalUnits',
+                icon: Icons.layers_outlined,
+                color: colors.tertiary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Spacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: StatCard(
+                label: 'Stock bajo',
+                value: '$_lowStockCount',
+                icon: Icons.warning_amber_outlined,
+                color: Colors.amber.shade800,
+              ),
+            ),
+            const SizedBox(width: Spacing.sm),
+            Expanded(
+              child: StatCard(
+                label: 'Sin stock',
+                value: '$_outOfStockCount',
+                icon: Icons.error_outline,
+                color: colors.error,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _filteredProducts;
@@ -132,6 +192,8 @@ class _InventoryPageState extends State<InventoryPage> {
         padding: const EdgeInsets.all(Spacing.md),
         child: Column(
           children: [
+            _buildSummarySection(context),
+            const SizedBox(height: Spacing.md),
             AppTextField(
               controller: _searchController,
               label: 'Buscar producto',
