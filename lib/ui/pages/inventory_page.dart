@@ -7,6 +7,8 @@ import '../moleculas/product_card.dart';
 import '../moleculas/stat_card.dart';
 import 'product_form_page.dart';
 
+enum StockFilter { all, available, low, out }
+
 class InventoryPage extends StatefulWidget {
   const InventoryPage({super.key});
 
@@ -18,6 +20,7 @@ class _InventoryPageState extends State<InventoryPage> {
   final TextEditingController _searchController = TextEditingController();
   late List<Product> _products;
   String _query = '';
+  StockFilter _selectedFilter = StockFilter.all;
 
   @override
   void initState() {
@@ -34,7 +37,6 @@ class _InventoryPageState extends State<InventoryPage> {
     super.dispose();
   }
 
-  // Totales calculados en tiempo real
   int get _totalProducts => _products.length;
   int get _totalUnits => _products.fold(0, (sum, p) => sum + p.stock);
   int get _lowStockCount =>
@@ -42,10 +44,19 @@ class _InventoryPageState extends State<InventoryPage> {
   int get _outOfStockCount => _products.where((p) => p.stock <= 0).length;
 
   List<Product> get _filteredProducts {
-    if (_query.isEmpty) return _products;
     return _products.where((p) {
-      return p.name.toLowerCase().contains(_query) ||
+      final matchesQuery = _query.isEmpty ||
+          p.name.toLowerCase().contains(_query) ||
           p.sku.toLowerCase().contains(_query);
+
+      final matchesFilter = switch (_selectedFilter) {
+        StockFilter.all => true,
+        StockFilter.available => p.stock > p.minStock,
+        StockFilter.low => p.stock > 0 && p.stock <= p.minStock,
+        StockFilter.out => p.stock <= 0,
+      };
+
+      return matchesQuery && matchesFilter;
     }).toList();
   }
 
@@ -175,6 +186,38 @@ class _InventoryPageState extends State<InventoryPage> {
     );
   }
 
+  Widget _buildFilterChips() {
+    final filters = [
+      (StockFilter.all, 'Todos'),
+      (StockFilter.available, 'Disponible'),
+      (StockFilter.low, 'Stock bajo'),
+      (StockFilter.out, 'Sin stock'),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: filters.map((item) {
+          final filter = item.$1;
+          final label = item.$2;
+          return Padding(
+            padding: const EdgeInsets.only(right: Spacing.sm),
+            child: ChoiceChip(
+              label: Text(label),
+              selected: _selectedFilter == filter,
+              onSelected: (_) => setState(() => _selectedFilter = filter),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() => _selectedFilter = StockFilter.all);
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _filteredProducts;
@@ -191,6 +234,7 @@ class _InventoryPageState extends State<InventoryPage> {
       body: Padding(
         padding: const EdgeInsets.all(Spacing.md),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildSummarySection(context),
             const SizedBox(height: Spacing.md),
@@ -206,15 +250,18 @@ class _InventoryPageState extends State<InventoryPage> {
                     )
                   : null,
             ),
+            const SizedBox(height: Spacing.sm),
+            _buildFilterChips(),
             const SizedBox(height: Spacing.md),
             Expanded(
               child: items.isEmpty
                   ? EmptyState(
-                      icon: Icons.search_off,
+                      icon: Icons.filter_alt_off_outlined,
                       title: 'Sin resultados',
-                      message: 'No encontramos productos para "$_query".',
-                      actionLabel: 'Limpiar búsqueda',
-                      onAction: () => _searchController.clear(),
+                      message:
+                          'No encontramos productos con los filtros actuales.',
+                      actionLabel: 'Limpiar filtros',
+                      onAction: _resetFilters,
                     )
                   : ListView.separated(
                       itemCount: items.length,
