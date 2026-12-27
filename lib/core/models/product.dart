@@ -14,6 +14,23 @@ class Product {
     this.minStock = 5,
     required this.category,
   });
+
+  factory Product.fromJson(Map<String, dynamic> json) => Product(
+        id: json['id'].toString(),
+        name: json['name'] ?? '',
+        sku: json['sku'] ?? '',
+        category: json['category'] ?? '',
+        stock: (json['stock'] as num?)?.toInt() ?? 0,
+        minStock: (json['minStock'] as num?)?.toInt() ?? 5,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'sku': sku,
+        'category': category,
+        'stock': stock,
+        'minStock': minStock,
+      };
 }
 
 final List<Product> sampleProducts = [
